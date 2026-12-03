@@ -31,7 +31,7 @@ test("API: pacientes, atendimentos e contrato de erros", async () => {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
     });
     assert.equal(response.status, status, path);
-    const body = await response.json();
+    const body: any = await response.json();
     if (status >= 400) {
       assert.equal(body.error.statusCode, status);
       assert.equal(typeof body.error.message, "string");
@@ -81,13 +81,14 @@ test("API: pacientes, atendimentos e contrato de erros", async () => {
       method: "POST", headers: { "Content-Type": "application/json" }, body: "{",
     });
     assert.equal(invalidJson.status, 400);
-    assert.equal((await invalidJson.json()).error.statusCode, 400);
-    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
+    const malformed = await invalidJson.json() as { error: { statusCode: number } };
+    assert.equal(malformed.error.statusCode, 400);
+    const png = await readFile(join(root, "tests/fixtures/photo.png"));
     async function photo(status: number, data?: Uint8Array, type = "image/png", id = 1, field = "photo") {
       const form = new FormData();
       if (data) form.append(field, new Blob([new Uint8Array(data)], { type }), "../../foto.png");
       const response = await fetch(base + `/api/patients/${id}/photo`, { method: "POST", body: form });
-      const body = await response.json();
+      const body: any = await response.json();
       assert.equal(response.status, status, JSON.stringify(body));
       if (status >= 400) assert.equal(body.error.statusCode, status);
       return body;

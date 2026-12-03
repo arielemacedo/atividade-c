@@ -58,28 +58,59 @@ Content-Type: application/json
 ### 10. FALHA PROPOSITAL: paciente inexistente -> esperado 404
 GET {{host}}/api/patients/9999/encounters
 
-### ============================================================
-### A PARTIR DAQUI: blocos que so vao funcionar depois do
-### Encontro 2 (validacao, upload). Deixe comentado ate la.
-### ============================================================
+### 11. Payload invalido -> 400 com details de name e birthDate
+POST {{host}}/api/patients
+Content-Type: application/json
 
-### 11. TODO 10/11: payload invalido -> esperado 400 com "details"
-# POST {{host}}/api/patients
-# Content-Type: application/json
-#
-# {
-#   "name": "",
-#   "birthDate": "data-invalida",
-#   "nationalId": "123"
-# }
+{
+  "name": "",
+  "birthDate": "data-invalida",
+  "nationalId": "123"
+}
 
-### 12. TODO 12/13: upload de foto (precisa de um arquivo .jpg local)
+### 12. Upload PNG -> 200 com photoUrl; abra a URL retornada no navegador
+POST {{host}}/api/patients/1/photo
+Content-Type: multipart/form-data; boundary=AtividadeC
+
+--AtividadeC
+Content-Disposition: form-data; name="photo"; filename="foto.png"
+Content-Type: image/png
+
+< ./tests/fixtures/photo.png
+--AtividadeC--
+
+### 13a. Upload sem arquivo -> 422
+POST {{host}}/api/patients/1/photo
+
+### 13b. Paciente inexistente -> 404
+POST {{host}}/api/patients/9999/photo
+Content-Type: multipart/form-data; boundary=AtividadeC
+
+--AtividadeC
+Content-Disposition: form-data; name="photo"; filename="foto.png"
+Content-Type: image/png
+
+< ./tests/fixtures/photo.png
+--AtividadeC--
+
+### 13c. Arquivo de texto disfarçado de JPEG -> 422
+POST {{host}}/api/patients/1/photo
+Content-Type: multipart/form-data; boundary=AtividadeC
+
+--AtividadeC
+Content-Disposition: form-data; name="photo"; filename="foto.jpg"
+Content-Type: image/jpeg
+
+Isto e um texto, nao uma imagem.
+--AtividadeC--
+
+### 13d. Tamanho excedido -> 413 (ajuste o caminho e descomente)
 # POST {{host}}/api/patients/1/photo
-# Content-Type: multipart/form-data; boundary=----WebKitFormBoundary
+# Content-Type: multipart/form-data; boundary=AtividadeC
 #
-# ------WebKitFormBoundary
-# Content-Disposition: form-data; name="photo"; filename="foto.jpg"
-# Content-Type: image/jpeg
+# --AtividadeC
+# Content-Disposition: form-data; name="photo"; filename="grande.png"
+# Content-Type: image/png
 #
-# < ./caminho/para/foto.jpg
-# ------WebKitFormBoundary--
+# < ./caminho/para/arquivo-maior-que-2mb.png
+# --AtividadeC--
