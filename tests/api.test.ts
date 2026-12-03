@@ -71,6 +71,12 @@ test("API: pacientes, atendimentos e contrato de erros", async () => {
     await request("/api/patients/1/encounters", 400, {});
     await request("/api/patients/1/encounters", 400, { chiefComplaint: "Consulta", startedAt: "inválido" });
     await request("/api/inexistente", 404);
+    const invalid = await request("/api/patients", 400, { name: " ", birthDate: "data-invalida", nationalId: "123" });
+    assert.ok(invalid.error.details.name.length);
+    assert.ok(invalid.error.details.birthDate.length);
+    await request("/api/patients", 400, { name: "Teste", birthDate: "2025-02-30", nationalId: "123" });
+    await request("/api/patients", 400, { name: "Teste", birthDate: "2000-01-01", nationalId: " " });
+    await request("/api/patients", 400, null);
     const invalidJson = await fetch(base + "/api/patients", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: "{",
     });

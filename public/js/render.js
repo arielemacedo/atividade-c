@@ -19,6 +19,12 @@ function renderFormError() {
   box.className = "form-error";
   box.textContent = state.formError;
   container.appendChild(box);
+  for (const [field, messages] of Object.entries(state.fieldErrors)) {
+    const detail = document.createElement("p");
+    detail.className = "field-error";
+    detail.textContent = `${field}: ${messages.join(" ")}`;
+    container.appendChild(detail);
+  }
 }
 
 function renderPatientList() {
