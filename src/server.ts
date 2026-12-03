@@ -7,7 +7,9 @@ const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
 app.use(express.json());
 app.use(express.static("public"));
-app.use("/uploads", express.static("uploads"));
+app.use("/uploads", express.static("uploads", {
+  setHeaders(res) { res.setHeader("X-Content-Type-Options", "nosniff"); },
+}));
 app.get("/api/health", (_req, res) => { res.json({ status: "ok" }); });
 app.use("/api/patients", patientsRouter);
 app.use("/api/patients/:id/encounters", encountersRouter);

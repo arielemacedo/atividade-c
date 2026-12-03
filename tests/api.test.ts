@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawn } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { createServer } from "node:net";
@@ -82,6 +82,31 @@ test("API: pacientes, atendimentos e contrato de erros", async () => {
     });
     assert.equal(invalidJson.status, 400);
     assert.equal((await invalidJson.json()).error.statusCode, 400);
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
+    async function photo(status: number, data?: Uint8Array, type = "image/png", id = 1, field = "photo") {
+      const form = new FormData();
+      if (data) form.append(field, new Blob([new Uint8Array(data)], { type }), "../../foto.png");
+      const response = await fetch(base + `/api/patients/${id}/photo`, { method: "POST", body: form });
+      const body = await response.json();
+      assert.equal(response.status, status, JSON.stringify(body));
+      if (status >= 400) assert.equal(body.error.statusCode, status);
+      return body;
+    }
+    const uploaded = await photo(200, png);
+    assert.match(uploaded.photoUrl, /^\/uploads\/[a-f0-9-]+\.png$/);
+    const stored = await fetch(base + uploaded.photoUrl);
+    assert.equal(stored.status, 200);
+    assert.equal(stored.headers.get("x-content-type-options"), "nosniff");
+    assert.deepEqual(Buffer.from(await stored.arrayBuffer()), png);
+    assert.equal((await request("/api/patients/1", 200)).photoUrl, uploaded.photoUrl);
+    await photo(404, png, "image/png", 9999);
+    await photo(422);
+    await photo(413, Buffer.alloc(2 * 1024 * 1024 + 1));
+    await photo(422, Buffer.from("texto"), "text/plain");
+    await photo(422, Buffer.from("texto renomeado"), "image/jpeg");
+    await photo(422, png, "image/jpeg");
+    await photo(400, png, "image/png", 1, "outro");
+    assert.equal((await readdir(join(workspace, "uploads"))).length, 1, "Uploads rejeitados não podem deixar arquivos.");
   } finally {
     server.kill();
     await new Promise<void>((resolve) => { if (server.exitCode !== null) resolve(); else server.once("exit", () => resolve()); });

@@ -19,6 +19,11 @@ export const patientsService = {
     if (!row) throw new NotFoundError();
     return toPatientJson(row);
   },
+  setPhoto(id: string, filename: string) {
+    patientsService.getById(id);
+    db.prepare("UPDATE patients SET photo_path = ? WHERE id = ?").run(`/uploads/${filename}`, id);
+    return patientsService.getById(id);
+  },
   create({ name, birthDate, nationalId }: CreatePatientInput) {
     if (db.prepare("SELECT id FROM patients WHERE national_id = ?").get(nationalId.trim())) throw new ConflictError();
     const result = db.prepare(
