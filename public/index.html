@@ -17,25 +17,51 @@
   </header>
 
   <main class="container app-main">
-    <div id="form-error-container"></div>
+    <div id="form-error-container" role="alert"></div>
+    <p id="status-message" role="status"></p>
 
     <section aria-label="Novo paciente" class="mb-4">
       <form id="patient-form" class="row g-2">
         <div class="col-12 col-md-4">
-          <input class="form-control" name="name" placeholder="Nome completo" required />
+          <label for="patient-name" class="form-label">Nome completo</label>
+          <input id="patient-name" class="form-control" name="name" placeholder="Nome completo" aria-describedby="name-error" required />
+          <p id="name-error" class="field-error"></p>
         </div>
         <div class="col-6 col-md-3">
-          <input class="form-control" name="birthDate" type="date" required />
+          <label for="patient-birth-date" class="form-label">Data de nascimento</label>
+          <input id="patient-birth-date" class="form-control" name="birthDate" type="date" aria-describedby="birthDate-error" required />
+          <p id="birthDate-error" class="field-error"></p>
         </div>
         <div class="col-6 col-md-3">
-          <input class="form-control" name="nationalId" placeholder="CNS" required />
+          <label for="patient-national-id" class="form-label">CNS</label>
+          <input id="patient-national-id" class="form-control" name="nationalId" placeholder="CNS" aria-describedby="nationalId-error" required />
+          <p id="nationalId-error" class="field-error"></p>
         </div>
-        <div class="col-12 col-md-2">
+        <div class="col-12 col-md-2 d-flex align-items-center">
           <button class="btn btn-success w-100" type="submit">Cadastrar</button>
         </div>
       </form>
     </section>
 
+    <section aria-labelledby="photo-title" class="mb-4">
+      <h2 id="photo-title" class="h5">Foto do paciente</h2>
+      <form id="photo-form" class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label for="photo-patient" class="form-label">Paciente</label>
+          <select id="photo-patient" class="form-select" required></select>
+        </div>
+        <div class="col-12 col-md-5">
+          <label for="photo-file" class="form-label">Foto JPEG ou PNG</label>
+          <input id="photo-file" class="form-control" type="file" accept="image/jpeg,image/png" aria-describedby="photo-help" required />
+        </div>
+        <div class="col-12 col-md-3">
+          <button class="btn btn-success w-100" type="submit" disabled>Enviar foto</button>
+        </div>
+        <p id="photo-help" class="text-muted small">Até 2 MB. Confira o preview antes de enviar.</p>
+        <div><img id="photo-preview" class="photo-preview" alt="Preview da foto selecionada" hidden /></div>
+      </form>
+    </section>
+    <h2 class="h5">Pacientes</h2>
     <ul id="patient-list" class="patient-list"></ul>
   </main>
 
