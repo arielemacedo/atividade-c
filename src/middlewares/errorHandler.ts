@@ -1,14 +1,19 @@
-/**
- * ============================================================
- * TODO 9 (Encontro 2) -- Middleware central de erro
- * ============================================================
- * So depois do TODO 8 (HttpError) estar pronto.
- *
- * Um unico middleware de 4 argumentos (err, req, res, next) que:
- *   - se err for HttpError -> res.status(err.statusCode).json({ error: {...} })
- *   - senao -> console.error(err) + res.status(500).json({ error: {...} })
- *
- * Registre em server.ts com app.use(errorHandler) -- DEPOIS de
- * todas as rotas (veja o TODO 9 la no final de server.ts).
- * ============================================================
- */
+import type { ErrorRequestHandler } from "express";
+import { BadRequestError, HttpError, PayloadTooLargeError } from "../errors/HttpError.ts";
+export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+  if (res.headersSent) { next(error); return; }
+  let failure: HttpError;
+  if (error instanceof HttpError) {
+    failure = error;
+  } else if (error?.type === "entity.parse.failed") {
+    failure = new BadRequestError("O corpo da requisição deve ser um JSON válido.");
+  } else if (error?.type === "entity.too.large") {
+    failure = new PayloadTooLargeError("O corpo da requisição excede o tamanho permitido.");
+  } else {
+    console.error(error);
+    failure = new HttpError(500, "Erro interno do servidor.");
+  }
+  res.status(failure.statusCode).json({
+    error: { message: failure.message, statusCode: failure.statusCode, details: failure.details },
+  });
+};

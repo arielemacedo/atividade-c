@@ -5,6 +5,7 @@
 import { listPatients, createPatient } from "./api.js";
 import { state, setPatients, addPatient, setFormError, clearFormError } from "./state.js";
 import { render } from "./render.js";
+import { renderApiError } from "./errors.js";
 
 async function init() {
   try {
@@ -32,9 +33,7 @@ document.getElementById("patient-form").addEventListener("submit", async (event)
     addPatient(created);
     form.reset();
   } catch (err) {
-    // TODO 14 (Encontro 2): trocar por renderApiError(err.apiError)
-    // quando o contrato de erro { error: { message, ... } } estiver pronto.
-    setFormError(err.apiError?.error ?? "Falha ao cadastrar paciente.");
+    renderApiError(err.apiError);
   }
   render();
 });

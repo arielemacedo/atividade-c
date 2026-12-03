@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { spawn } from "node:child_process";
+import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve, join } from "node:path";
+import { createServer } from "node:net";
+import Database from "better-sqlite3";
+
+test("API: pacientes, atendimentos e contrato de erros", async () => {
+  const root = resolve(import.meta.dirname, "..");
+  const workspace = await mkdtemp(join(tmpdir(), "atividade-c-"));
+  await mkdir(join(workspace, "database"));
+  const db = new Database(join(workspace, "database/prontuario.db"));
+  db.exec(await readFile(join(root, "database/schema.sql"), "utf8"));
+  db.exec(await readFile(join(root, "database/seed.sql"), "utf8"));
+  db.close();
+  const socket = createServer();
+  await new Promise<void>((resolve) => socket.listen(0, "127.0.0.1", resolve));
+  const port = (socket.address() as { port: number }).port;
+  await new Promise<void>((resolve) => socket.close(() => resolve()));
+  const server = spawn(process.execPath, [join(root, "node_modules/tsx/dist/cli.mjs"), join(root, "src/server.ts")], {
+    cwd: workspace, env: { ...process.env, PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"],
+  });
+  let logs = "";
+  server.stdout.on("data", (data) => { logs += data; });
+  server.stderr.on("data", (data) => { logs += data; });
+  const base = `http://127.0.0.1:${port}`;
+  async function request(path: string, status: number, data?: unknown) {
+    const response = await fetch(base + path, data === undefined ? {} : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+    });
+    assert.equal(response.status, status, path);
+    const body = await response.json();
+    if (status >= 400) {
+      assert.equal(body.error.statusCode, status);
+      assert.equal(typeof body.error.message, "string");
+      assert.ok(Object.hasOwn(body.error, "details"));
+    }
+    return body;
+  }
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try { await fetch(base + "/api/health"); ready = true; break; } catch {}
+      if (server.exitCode !== null) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.ok(ready, logs);
+    assert.deepEqual(await request("/api/health", 200), { status: "ok" });
+    assert.equal((await request("/api/patients", 200)).length, 5);
+    const patient = await request("/api/patients/1", 200);
+    assert.deepEqual(patient, { id: 1, name: "Maria da Conceicao Silva", birthDate: "1978-03-14",
+      nationalId: "700000000000001", active: true, photoUrl: null });
+    await request("/api/patients/9999", 404);
+    const input = { name: " Paciente de Teste ", birthDate: "1990-01-01", nationalId: " 888888888888888 " };
+    assert.deepEqual(await request("/api/patients", 201, input), {
+      id: 6, name: input.name.trim(), birthDate: input.birthDate,
+      nationalId: input.nationalId.trim(), active: true, photoUrl: null,
+    });
+    await request("/api/patients", 409, input);
+    await request("/api/patients", 400, { birthDate: "1990-01-01", nationalId: "111111111111111" });
+    const encounters = await request("/api/patients/1/encounters", 200);
+    assert.equal(encounters.length, 2);
+    assert.ok(encounters[0].startedAt > encounters[1].startedAt);
+    assert.deepEqual(await request("/api/patients/1/encounters", 201, {
+      startedAt: "2026-09-02T10:00", chiefComplaint: " Consulta de rotina ",
+    }), { id: 6, patientId: 1, startedAt: "2026-09-02T10:00", chiefComplaint: "Consulta de rotina", notes: null });
+    await request("/api/patients/9999/encounters", 404);
+    await request("/api/patients/9999/encounters", 404, {});
+    await request("/api/patients/1/encounters", 400, {});
+    await request("/api/patients/1/encounters", 400, { chiefComplaint: "Consulta", startedAt: "inválido" });
+    await request("/api/inexistente", 404);
+    const invalidJson = await fetch(base + "/api/patients", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{",
+    });
+    assert.equal(invalidJson.status, 400);
+    assert.equal((await invalidJson.json()).error.statusCode, 400);
+  } finally {
+    server.kill();
+    await new Promise<void>((resolve) => { if (server.exitCode !== null) resolve(); else server.once("exit", () => resolve()); });
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
